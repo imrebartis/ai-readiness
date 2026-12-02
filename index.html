@@ -1557,11 +1557,11 @@ function renderDimensions(){
         <div class="q">
           <div class="q-head">
             <div class="q-num">Q${String(qCounter).padStart(2,"0")}</div>
-            <div class="q-text">${q.q}</div>
+            <div class="q-text" id="${id}-label">${q.q}</div>
           </div>
-          <div class="options" role="radiogroup" data-q="${id}">
+          <div class="options" role="radiogroup" aria-labelledby="${id}-label" data-q="${id}">
             ${q.options.map((opt, oi) => `
-              <div class="opt" role="radio" tabindex="0" data-q="${id}" data-oi="${oi}" data-pts="${opt[1]}">
+              <div class="opt" role="radio" aria-checked="false" tabindex="${oi === 0 ? 0 : -1}" data-q="${id}" data-oi="${oi}" data-pts="${opt[1]}">
                 <span class="mark" aria-hidden="true"></span>
                 <span class="opt-label">${opt[0]}</span>
                 <span class="opt-pts">${opt[1]} pt${opt[1]===1?".":"s."}</span>
@@ -1625,7 +1625,15 @@ function attachOptionHandlers(){
   document.querySelectorAll(".opt").forEach(el => {
     el.addEventListener("click", () => selectOption(el));
     el.addEventListener("keydown", e => {
-      if(e.key === " " || e.key === "Enter"){ e.preventDefault(); selectOption(el); }
+      if(e.key === " " || e.key === "Enter"){ e.preventDefault(); selectOption(el); return; }
+      // radio-group pattern: arrow keys move to the next or previous option and select it
+      const step = {ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1}[e.key];
+      if(!step) return;
+      e.preventDefault();
+      const opts = [...el.parentElement.querySelectorAll(".opt")];
+      const next = opts[(opts.indexOf(el) + step + opts.length) % opts.length];
+      selectOption(next);
+      next.focus();
     });
   });
 }
@@ -1637,9 +1645,23 @@ function selectOption(el){
   // clear siblings
   document.querySelectorAll(`.opt[data-q="${qKey}"]`).forEach(sib => sib.classList.remove("selected"));
   el.classList.add("selected");
+  syncRadioGroup(el.parentElement);
   state.answers[qKey] = { pts, oi };
   saveState();
   updateScores();
+}
+
+// keep aria-checked and the single tab stop (the selected option, else the first) in step with .selected
+function syncRadioGroup(group){
+  const opts = [...group.querySelectorAll(".opt")];
+  const sel = opts.find(o => o.classList.contains("selected"));
+  opts.forEach(o => {
+    o.setAttribute("aria-checked", o === sel ? "true" : "false");
+    o.tabIndex = o === (sel || opts[0]) ? 0 : -1;
+  });
+}
+function syncAllRadioGroups(){
+  document.querySelectorAll('.options[role="radiogroup"]').forEach(syncRadioGroup);
 }
 
 function applyStateToDOM(){
@@ -1647,6 +1669,7 @@ function applyStateToDOM(){
     const el = document.querySelector(`.opt[data-q="${qKey}"][data-oi="${v.oi}"]`);
     if(el) el.classList.add("selected");
   });
+  syncAllRadioGroups();
 }
 
 /* ——————————————————————————————————————
@@ -1882,6 +1905,7 @@ function resetAll(){
   try{ localStorage.removeItem(STORAGE_KEY); }catch(e){}
   LEGACY_KEYS.forEach(k => { try{ localStorage.removeItem(k); }catch(e){} });
   document.querySelectorAll(".opt.selected").forEach(el => el.classList.remove("selected"));
+  syncAllRadioGroups();
   if(freetextEl) freetextEl.value = "";
   syncFreetextPrint();
   updateScores();
