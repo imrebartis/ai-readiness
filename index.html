@@ -971,7 +971,11 @@
   }
 
   @media (max-width:900px){
-    .viewer{padding:16px 8px 80px}
+    /* the toolbar becomes a bar across the top, so it no longer floats over the text column;
+       scroll-padding keeps focused elements and anchor targets clear of it */
+    html{scroll-padding-top:64px}
+    .toolbar{top:0;left:0;right:0;justify-content:flex-end;padding:8px 12px;background:var(--paper);border-bottom:1px solid var(--rule)}
+    .viewer{padding:64px 8px 80px}
     .page{
       width:100%;
       max-width:560px;
